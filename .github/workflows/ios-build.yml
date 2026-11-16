@@ -29,8 +29,6 @@ jobs:
     timeout-minutes: 45
     env:
       CONFIGURATION: ${{ inputs.configuration }}
-      DERIVED_DATA: ${{ runner.temp }}/DerivedData
-      OUT_DIR: ${{ runner.temp }}/ipa
       # Verhindert, dass der Build auf Rückfragen oder Telemetrie wartet.
       CI: '1'
       EXPO_NO_TELEMETRY: '1'
@@ -38,6 +36,12 @@ jobs:
     steps:
       - name: Code auschecken
         uses: actions/checkout@v4
+
+      # Der runner-Kontext steht auf Job-Ebene nicht zur Verfügung, daher hier setzen.
+      - name: Pfade festlegen
+        run: |
+          echo "DERIVED_DATA=$RUNNER_TEMP/DerivedData" >> "$GITHUB_ENV"
+          echo "OUT_DIR=$RUNNER_TEMP/ipa" >> "$GITHUB_ENV"
 
       - name: Node einrichten
         uses: actions/setup-node@v4
