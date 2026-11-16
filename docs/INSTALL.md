@@ -19,7 +19,10 @@ Dafür läuft die Signatur nach 7 Tagen ab und muss erneuert werden.
 1. Im GitHub-Repo auf **Actions → iOS-Build → Run workflow**.
 2. `Release` wählen (läuft eigenständig, ohne PC). `Debug` ist nur für die
    Entwicklung mit Live-Aktualisierung vom PC.
-3. Nach etwa 15–25 Minuten ist der Lauf grün. Unten auf der Seite des Laufs unter
+3. Als Mac-Typ `macos-26` lassen. Steht der Lauf länger als etwa 10 Minuten auf
+   „Queued", fehlt GitHub gerade ein freier Mac: Lauf abbrechen und mit
+   `macos-26-intel` neu starten. Wartezeit kostet keine Build-Minuten.
+4. Nach etwa 15–25 Minuten ist der Lauf grün. Unten auf der Seite des Laufs unter
    **Artifacts** die ZIP-Datei `Fitnesstracker-Release-ipa` herunterladen und entpacken.
 
 Darin liegen zwei Dateien:
