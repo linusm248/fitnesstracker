@@ -102,7 +102,10 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build > xcodebuild.log 2>&1
+            build 2>&1 | tee xcodebuild.log | awk '
+              # Lebenszeichen statt des vollen Protokolls, damit der Fortschritt sichtbar bleibt.
+              NR % 400 == 0 { printf "… %d Zeilen Build-Ausgabe\n", NR; fflush() }
+              /error:|\*\* BUILD (SUCCEEDED|FAILED) \*\*/ { print; fflush() }'
           then
             echo "::error::xcodebuild ist fehlgeschlagen – Details in der Zusammenfassung und im Artefakt xcodebuild-log."
             {
