@@ -38,6 +38,10 @@ yarn-error.*
 
 example
 
+# heruntergeladene Build-Ergebnisse
+*.ipa
+/ipa/
+
 # generated native folders
 /ios
 /android
