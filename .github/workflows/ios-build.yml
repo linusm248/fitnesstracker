@@ -1,0 +1,190 @@
+name: iOS-Build
+
+# Baut eine unsignierte IPA auf einem Mac-Runner. Signiert wird erst beim
+# Installieren (Sideloadly unter Windows, kostenlose Apple-ID).
+# Nur manuell auslösbar, damit im privaten Repo keine Build-Minuten verpuffen.
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: 'Release = läuft eigenständig (Studio) · Debug = Dev-Client, lädt Code vom PC'
+        type: choice
+        options:
+          - Release
+          - Debug
+        default: Release
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: IPA bauen (${{ inputs.configuration }})
+    # macos-26 bringt Xcode 26.x mit; Expo SDK 58 verlangt mindestens Xcode 26.4.
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      CONFIGURATION: ${{ inputs.configuration }}
+      DERIVED_DATA: ${{ runner.temp }}/DerivedData
+      OUT_DIR: ${{ runner.temp }}/ipa
+      # Verhindert, dass der Build auf Rückfragen oder Telemetrie wartet.
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v4
+
+      - name: Node einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Werkzeugversionen
+        run: |
+          xcodebuild -version
+          node --version
+          pod --version
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Natives iOS-Projekt erzeugen
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Pods aus Cache holen
+        uses: actions/cache@v4
+        with:
+          path: |
+            ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.json') }}
+          restore-keys: |
+            pods-${{ runner.os }}-
+
+      - name: Pods installieren
+        working-directory: ios
+        run: pod install
+
+      - name: App bauen (ohne Signatur)
+        run: |
+          set -o pipefail
+          WORKSPACE="$(ls -d ios/*.xcworkspace | head -n 1)"
+          SCHEME="$(basename "$WORKSPACE" .xcworkspace)"
+          echo "SCHEME=$SCHEME" >> "$GITHUB_ENV"
+          echo "Workspace: $WORKSPACE · Scheme: $SCHEME · Konfiguration: $CONFIGURATION"
+
+          if ! xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration "$CONFIGURATION" \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$DERIVED_DATA" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build > xcodebuild.log 2>&1
+          then
+            echo "::error::xcodebuild ist fehlgeschlagen – Details in der Zusammenfassung und im Artefakt xcodebuild-log."
+            {
+              echo "## Build fehlgeschlagen"
+              echo
+              echo '```'
+              grep -E "error:|fatal error|\*\* BUILD FAILED \*\*" xcodebuild.log | sort -u | head -n 60
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            tail -n 150 xcodebuild.log
+            exit 1
+          fi
+          tail -n 5 xcodebuild.log
+
+      - name: IPA verpacken
+        run: |
+          set -euo pipefail
+          APP="$DERIVED_DATA/Build/Products/$CONFIGURATION-iphoneos/$SCHEME.app"
+          test -d "$APP" || { echo "::error::$APP nicht gefunden"; exit 1; }
+          mkdir -p "$OUT_DIR"
+
+          package() {
+            local name="$1"
+            local stage="$RUNNER_TEMP/stage-$name"
+            rm -rf "$stage" && mkdir -p "$stage/Payload"
+            cp -R "$APP" "$stage/Payload/"
+            (cd "$stage" && zip -qry "$OUT_DIR/$name.ipa" Payload)
+          }
+
+          # Variante B: völlig unsigniert, als Ausweichlösung.
+          package "Fitnesstracker-$CONFIGURATION-unsigniert"
+
+          # Variante A: ad hoc signiert, damit die Berechtigungen (App Group für die
+          # Live-Aktivität) im Binary stehen und das Sideloading-Werkzeug sie übernehmen kann.
+          ENT_APP="ios/$SCHEME/$SCHEME.entitlements"
+          ENT_EXT="ios/ExpoWidgetsTarget/ExpoWidgetsTarget.entitlements"
+          # Push-Berechtigung gibt es mit kostenloser Apple-ID nicht; wir nutzen nur lokale Benachrichtigungen.
+          /usr/libexec/PlistBuddy -c "Delete :aps-environment" "$ENT_APP" 2>/dev/null || true
+
+          sign() { codesign --force --sign - --timestamp=none "$@"; }
+          sign_nested() {
+            # Eingebettete Frameworks zuerst, sonst verweigert codesign die äußere Hülle.
+            find "$1" -mindepth 1 \( -name '*.framework' -o -name '*.dylib' \) -prune -print0 |
+              while IFS= read -r -d '' item; do sign "$item"; done
+          }
+
+          if [ -d "$APP/PlugIns" ]; then
+            for appex in "$APP"/PlugIns/*.appex; do
+              [ -d "$appex" ] || continue
+              sign_nested "$appex"
+              if [ -f "$ENT_EXT" ]; then sign --entitlements "$ENT_EXT" "$appex"; else sign "$appex"; fi
+            done
+          fi
+          if [ -d "$APP/Frameworks" ]; then sign_nested "$APP/Frameworks"; fi
+          if [ -f "$ENT_APP" ]; then sign --entitlements "$ENT_APP" "$APP"; else sign "$APP"; fi
+
+          package "Fitnesstracker-$CONFIGURATION"
+
+          {
+            echo "## IPA gebaut ($CONFIGURATION)"
+            echo
+            echo "| Datei | Größe |"
+            echo "|---|---|"
+            for f in "$OUT_DIR"/*.ipa; do echo "| $(basename "$f") | $(du -h "$f" | cut -f1) |"; done
+            echo
+            echo "**Xcode:** $(xcodebuild -version | tr '\n' ' ')"
+            echo
+            echo "<details><summary>Berechtigungen der App</summary>"
+            echo
+            echo '```xml'
+            codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -convert xml1 -o - - 2>/dev/null || echo "(keine)"
+            echo '```'
+            echo "</details>"
+            echo
+            echo "<details><summary>Erweiterungen</summary>"
+            echo
+            echo '```'
+            ls "$APP/PlugIns" 2>/dev/null || echo "(keine)"
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: IPA hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fitnesstracker-${{ inputs.configuration }}-ipa
+          path: ${{ env.OUT_DIR }}/*.ipa
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Build-Log hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: xcodebuild.log
+          retention-days: 7
+          if-no-files-found: ignore

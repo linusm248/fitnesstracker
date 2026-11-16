@@ -1,0 +1,5 @@
+# Einheitliche Zeilenenden: der Build läuft auf macOS, entwickelt wird unter Windows.
+* text=auto eol=lf
+*.png binary
+*.wav binary
+*.ipa binary
