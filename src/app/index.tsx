@@ -1,10 +1,11 @@
 import * as Application from 'expo-application';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  areLiveActivitiesEnabled,
   countRunningActivities,
   endWorkoutActivity,
   isLiveActivityAvailable,
@@ -23,30 +24,19 @@ const REST_SECONDS = 30;
 type Diagnostics = {
   bundleId: string;
   version: string;
-  appGroup: string;
   liveActivity: string;
+  activitiesEnabled: string;
   notifications: string;
   running: number;
 };
 
 /** Liest die Werte, an denen sich erkennen lässt, ob das Signieren etwas zerstört hat. */
 async function readDiagnostics(): Promise<Diagnostics> {
-  let appGroup = 'nicht geprüft';
-  if (Platform.OS === 'ios') {
-    try {
-      // Bewusst verzögert geladen: das native Modul fehlt außerhalb des iOS-Builds.
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { widgetsDirectory } = require('expo-widgets') as { widgetsDirectory: string | null };
-      appGroup = widgetsDirectory ? 'erreichbar' : 'NICHT erreichbar';
-    } catch (error) {
-      appGroup = `Fehler: ${String(error)}`;
-    }
-  }
   return {
     bundleId: Application.applicationId ?? 'unbekannt',
     version: `${Application.nativeApplicationVersion ?? '?'} (${Application.nativeBuildVersion ?? '?'})`,
-    appGroup,
     liveActivity: isLiveActivityAvailable() ? 'Modul geladen' : 'Modul fehlt',
+    activitiesEnabled: areLiveActivitiesEnabled() ? 'ja' : 'NEIN',
     notifications: await getNotificationStatus().catch((error) => `Fehler: ${String(error)}`),
     running: countRunningActivities(),
   };
@@ -151,8 +141,8 @@ export default function SpikeScreen() {
           <Text style={styles.cardTitle}>Diagnose</Text>
           <Row label="Bundle-ID" value={diagnostics?.bundleId} />
           <Row label="Version" value={diagnostics?.version} />
-          <Row label="App Group" value={diagnostics?.appGroup} />
           <Row label="Live-Aktivität" value={diagnostics?.liveActivity} />
+          <Row label="Live-Aktivitäten erlaubt" value={diagnostics?.activitiesEnabled} />
           <Row label="Laufende Aktivitäten" value={diagnostics ? String(diagnostics.running) : undefined} />
           <Row label="Benachrichtigungen" value={diagnostics?.notifications} />
         </View>

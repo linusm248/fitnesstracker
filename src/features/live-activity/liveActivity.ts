@@ -1,61 +1,50 @@
-import { Platform } from 'react-native';
-
-import type { WorkoutActivityProps } from './WorkoutActivity';
-
-type Factory = typeof import('./WorkoutActivity').default;
-type Instance = ReturnType<Factory['start']>;
-
-/** Deep-Link, den iOS beim Tippen auf die Live-Aktivität öffnet. */
-const ACTIVITY_URL = 'fitnesstracker://';
-
-let factory: Factory | null | undefined;
+import { requireOptionalNativeModule } from 'expo';
 
 /**
- * Lädt die Live-Aktivität erst bei Bedarf. Außerhalb eines iOS-Builds mit
- * Widget-Erweiterung (Web, Expo Go) gibt es das native Modul nicht; dann
- * bleibt die Funktion still wirkungslos, statt die App beim Start abstürzen zu lassen.
+ * Inhalt der Live-Aktivität. Zeiten sind Millisekunden seit 1970; iOS zählt die
+ * Timer daraus selbst, die App muss dafür nicht laufen.
  */
-function getFactory(): Factory | null {
-  if (factory !== undefined) return factory;
-  if (Platform.OS !== 'ios') {
-    factory = null;
-    return factory;
-  }
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    factory = (require('./WorkoutActivity') as { default: Factory }).default;
-  } catch {
-    factory = null;
-  }
-  return factory;
-}
+export type WorkoutActivityProps = {
+  title: string;
+  /** Zeile unter dem Titel, z. B. „Bankdrücken · Satz 2/4". */
+  subtitle: string;
+  startedAt: number;
+  restStartedAt: number | null;
+  restEndsAt: number | null;
+};
 
-function current(): Instance | null {
-  return getFactory()?.getInstances()[0] ?? null;
-}
+type WorkoutActivityModule = {
+  areActivitiesEnabled(): boolean;
+  runningCount(): number;
+  show(props: WorkoutActivityProps): Promise<void>;
+  end(): Promise<void>;
+};
+
+/**
+ * Natives Modul aus modules/workout-activity. Fehlt außerhalb des iOS-Builds
+ * (Web, Expo Go); dann sind alle Funktionen still wirkungslos.
+ */
+const native = requireOptionalNativeModule<WorkoutActivityModule>('WorkoutActivity');
 
 export function isLiveActivityAvailable(): boolean {
-  return getFactory() != null;
+  return native != null;
+}
+
+export function areLiveActivitiesEnabled(): boolean {
+  return native?.areActivitiesEnabled() ?? false;
+}
+
+export function countRunningActivities(): number {
+  return native?.runningCount() ?? 0;
 }
 
 /** Startet die Live-Aktivität oder aktualisiert eine bereits laufende. */
 export async function showWorkoutActivity(props: WorkoutActivityProps): Promise<void> {
-  const f = getFactory();
-  if (!f) throw new Error('Live-Aktivitäten sind in diesem Build nicht verfügbar.');
-  const running = current();
-  if (running) {
-    await running.update(props);
-  } else {
-    f.start(props, ACTIVITY_URL);
-  }
+  if (!native) throw new Error('Live-Aktivitäten sind in diesem Build nicht verfügbar.');
+  await native.show(props);
 }
 
 /** Beendet alle laufenden Live-Aktivitäten dieser App sofort. */
 export async function endWorkoutActivity(): Promise<void> {
-  const instances = getFactory()?.getInstances() ?? [];
-  await Promise.all(instances.map((instance) => instance.end('immediate')));
-}
-
-export function countRunningActivities(): number {
-  return getFactory()?.getInstances().length ?? 0;
+  await native?.end();
 }

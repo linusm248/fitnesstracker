@@ -138,10 +138,9 @@ jobs:
           # Variante B: völlig unsigniert, als Ausweichlösung.
           package "Fitnesstracker-$CONFIGURATION-unsigniert"
 
-          # Variante A: ad hoc signiert, damit die Berechtigungen (App Group für die
-          # Live-Aktivität) im Binary stehen und das Sideloading-Werkzeug sie übernehmen kann.
+          # Variante A: ad hoc signiert, damit eventuelle Berechtigungen im Binary stehen
+          # und das Sideloading-Werkzeug sie übernehmen kann.
           ENT_APP="ios/$SCHEME/$SCHEME.entitlements"
-          ENT_EXT="ios/ExpoWidgetsTarget/ExpoWidgetsTarget.entitlements"
           # Push-Berechtigung gibt es mit kostenloser Apple-ID nicht; wir nutzen nur lokale Benachrichtigungen.
           /usr/libexec/PlistBuddy -c "Delete :aps-environment" "$ENT_APP" 2>/dev/null || true
 
@@ -156,7 +155,8 @@ jobs:
             for appex in "$APP"/PlugIns/*.appex; do
               [ -d "$appex" ] || continue
               sign_nested "$appex"
-              if [ -f "$ENT_EXT" ]; then sign --entitlements "$ENT_EXT" "$appex"; else sign "$appex"; fi
+              # Die Widget-Erweiterung braucht keine Berechtigungen (bewusst ohne App Group).
+              sign "$appex"
             done
           fi
           if [ -d "$APP/Frameworks" ]; then sign_nested "$APP/Frameworks"; fi
