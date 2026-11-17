@@ -5,8 +5,11 @@ import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, T
 import { Button, Chip, Stepper } from '@/components/ui';
 import type { Exercise } from '@/db/schema';
 import { MUSCLE_GROUP_LABELS, MUSCLE_GROUPS, type MuscleGroup } from '@/features/exercises/muscleGroups';
+import { buildDeletePrompt } from '@/features/exercises/deletePrompt';
 import {
   createExercise,
+  deleteExercise,
+  getExerciseUsage,
   setExerciseArchived,
   updateExercise,
   useExercise,
@@ -68,6 +71,33 @@ function ExerciseForm({ exercise }: { exercise: Exercise | undefined }) {
         },
       ],
     );
+  };
+
+  const confirmDelete = () => {
+    if (!exercise) return;
+    const prompt = buildDeletePrompt(exercise.name, getExerciseUsage(exercise.id), archived);
+    Alert.alert(prompt.title, prompt.message, [
+      { text: 'Abbrechen', style: 'cancel' },
+      ...(prompt.offerArchive
+        ? [
+            {
+              text: 'Stattdessen archivieren',
+              onPress: () => {
+                setExerciseArchived(exercise.id, true);
+                router.back();
+              },
+            },
+          ]
+        : []),
+      {
+        text: prompt.destructiveLabel,
+        style: 'destructive' as const,
+        onPress: () => {
+          deleteExercise(exercise.id);
+          router.back();
+        },
+      },
+    ]);
   };
 
   return (
@@ -136,11 +166,10 @@ function ExerciseForm({ exercise }: { exercise: Exercise | undefined }) {
         <View style={styles.actions}>
           <Button label="Sichern" variant="primary" onPress={save} />
           {exercise ? (
-            <Button
-              label={archived ? 'Wiederherstellen' : 'Archivieren'}
-              variant={archived ? 'secondary' : 'danger'}
-              onPress={toggleArchive}
-            />
+            <>
+              <Button label={archived ? 'Wiederherstellen' : 'Archivieren'} onPress={toggleArchive} />
+              <Button label="Löschen" variant="danger" onPress={confirmDelete} />
+            </>
           ) : null}
         </View>
       </ScrollView>

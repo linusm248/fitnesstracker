@@ -1,8 +1,8 @@
-import { asc, eq, isNull } from 'drizzle-orm';
+import { asc, countDistinct, eq, isNull, sql } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 
 import { db } from '@/db/client';
-import { exercises, type Exercise } from '@/db/schema';
+import { exercises, sets, templateExercises, workoutExercises, type Exercise } from '@/db/schema';
 import { compareGerman } from '@/lib/format';
 
 import { MUSCLE_GROUPS, type MuscleGroup } from './muscleGroups';
@@ -79,4 +79,42 @@ export function setExerciseArchived(id: number, archived: boolean): void {
     .set({ archivedAt: archived ? Date.now() : null })
     .where(eq(exercises.id, id))
     .run();
+}
+
+export type ExerciseUsage = { workouts: number; sets: number; templates: number };
+
+/** Wie oft eine Übung in Trainings und Vorlagen vorkommt – Grundlage für die Löschabfrage. */
+export function getExerciseUsage(id: number): ExerciseUsage {
+  const [history] = db
+    .select({
+      workouts: countDistinct(workoutExercises.workoutId),
+      sets: sql<number>`count(${sets.id})`,
+    })
+    .from(workoutExercises)
+    .leftJoin(sets, eq(sets.workoutExerciseId, workoutExercises.id))
+    .where(eq(workoutExercises.exerciseId, id))
+    .all();
+  const [plans] = db
+    .select({ templates: countDistinct(templateExercises.templateId) })
+    .from(templateExercises)
+    .where(eq(templateExercises.exerciseId, id))
+    .all();
+  return {
+    workouts: Number(history?.workouts ?? 0),
+    sets: Number(history?.sets ?? 0),
+    templates: Number(plans?.templates ?? 0),
+  };
+}
+
+/**
+ * Löscht eine Übung endgültig. Sie wird auch aus allen Vorlagen entfernt; ihre
+ * Einträge in vergangenen Trainings samt Sätzen ebenfalls (Sätze per Kaskade).
+ * Die Trainings selbst bleiben bestehen.
+ */
+export function deleteExercise(id: number): void {
+  db.transaction((tx) => {
+    tx.delete(templateExercises).where(eq(templateExercises.exerciseId, id)).run();
+    tx.delete(workoutExercises).where(eq(workoutExercises.exerciseId, id)).run();
+    tx.delete(exercises).where(eq(exercises.id, id)).run();
+  });
 }

@@ -40,6 +40,10 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="exercises/index" options={{ title: 'Übungen' }} />
           <Stack.Screen name="exercises/[id]" options={{ title: 'Übung', presentation: 'modal' }} />
+          <Stack.Screen name="template/[id]" options={{ title: 'Vorlage' }} />
+          <Stack.Screen name="workout/active" options={{ title: 'Training', presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="workout/summary/[id]" options={{ title: 'Geschafft', presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="pick-exercise" options={{ title: 'Übung hinzufügen', presentation: 'modal' }} />
           <Stack.Screen name="dev/live-activity" options={{ title: 'Live-Aktivität testen' }} />
         </Stack>
       ) : (
