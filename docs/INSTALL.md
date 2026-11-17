@@ -69,6 +69,10 @@ Die erste Version ist nur eine Test-App mit einem Bildschirm. Bitte der Reihe na
 7. App wieder öffnen → „Live-Aktivität beenden".
 
 Bitte danach melden, welche Punkte geklappt haben, und einen Screenshot des
-Abschnitts **Diagnose** schicken. Besonders wichtig sind die Zeilen „Bundle-ID"
-und „App Group": Sie zeigen, ob das Signieren die Verbindung zwischen App und
-Live-Aktivität intakt gelassen hat.
+Abschnitts **Diagnose** schicken. Die Zeile „Version" zeigt, ob wirklich der neue
+Build installiert ist; „Live-Aktivitäten erlaubt" muss auf „ja" stehen.
+
+Hinweis: Die Live-Aktivität kommt bewusst ohne App Group aus. Mit kostenloser
+Apple-ID hängt Sideloadly eine Kennung an die Bundle-ID an
+(z. B. `app.fitnesstracker.privat.G64769PJUW`); eine App Group wäre danach
+nicht mehr erreichbar.
