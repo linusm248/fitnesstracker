@@ -115,9 +115,8 @@ export default function SpikeScreen() {
     });
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>Risiko-Test</Text>
         <Text style={styles.lead}>
           Prüft, ob Live-Aktivität und Vibration mit der kostenlosen Signatur funktionieren.
         </Text>
@@ -185,7 +184,6 @@ function Row({ label, value }: { label: string; value: string | undefined }) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.md },
-  title: { color: colors.text, fontSize: 32, fontWeight: '700' },
   lead: { color: colors.textMuted, fontSize: 15, lineHeight: 21 },
   card: {
     backgroundColor: colors.surface,

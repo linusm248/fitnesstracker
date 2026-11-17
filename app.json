@@ -44,12 +44,15 @@
       [
         "expo-notifications",
         {
-          "sounds": ["./assets/sounds/silence.wav"]
+          "sounds": [
+            "./assets/sounds/silence.wav"
+          ]
         }
-      ]
+      ],
+      "expo-sqlite"
     ],
     "experiments": {
-      "typedRoutes": true,
+      "typedRoutes": false,
       "reactCompiler": true
     }
   }

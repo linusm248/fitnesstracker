@@ -2,7 +2,7 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-private let accent = Color(red: 198 / 255, green: 244 / 255, blue: 50 / 255)  // #C6F432
+private let accent = Color(red: 46 / 255, green: 211 / 255, blue: 245 / 255)  // #2ED3F5, wie src/theme
 private let muted = Color(red: 154 / 255, green: 161 / 255, blue: 173 / 255)  // #9AA1AD
 private let appURL = URL(string: "fitnesstracker://")
 
